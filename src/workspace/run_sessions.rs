@@ -110,7 +110,7 @@ impl Runs {
         self.sessions.iter()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn find(&self, name: &str) -> Option<&Session> {
         self.iter().find(|run| run.name() == name)
     }

@@ -372,11 +372,10 @@ fn read_messages(stdout: ChildStdout, sender: &SyncSender<Result<Value, String>>
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
-    #[cfg(unix)]
     #[test]
     fn lists_a_local_stdio_servers_paginated_tools() -> Result<(), String> {
         let script = r#"

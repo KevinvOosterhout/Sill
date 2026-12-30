@@ -36,6 +36,29 @@ struct Candidate {
     changes: Vec<(bool, String)>,
 }
 
+fn append_edit(drafts: &mut Vec<Draft>, relative: &Path, doc: &Document) {
+    let (original, format) = doc.recovery_formats();
+    // "Later" keeps an older draft alive. A new edit to the same file must
+    // survive a crash too, even though both versions share the same path.
+    if drafts.iter().any(|d| {
+        d.relative == relative
+            && d.format == format
+            && d.original == original
+            && d.text == doc.text
+            && d.base == doc.saved_text()
+    }) {
+        return;
+    }
+    drafts.push(Draft {
+        relative: relative.to_owned(),
+        text: doc.text.clone(),
+        base: doc.saved_text().to_owned(),
+        format,
+        original,
+        cursor: doc.selection.end,
+    });
+}
+
 struct Loaded {
     expected: Bytes,
     candidates: Vec<Candidate>,
@@ -267,19 +290,7 @@ impl Recovery {
             return true;
         }
         for doc in dirty() {
-            let relative = doc.path.strip_prefix(root).unwrap().to_owned();
-            if drafts.iter().any(|d| d.relative == relative) {
-                continue;
-            }
-            let (original, format) = doc.recovery_formats();
-            drafts.push(Draft {
-                relative,
-                text: doc.text.clone(),
-                base: doc.saved_text().to_owned(),
-                format,
-                original,
-                cursor: doc.selection.end,
-            });
+            append_edit(&mut drafts, doc.path.strip_prefix(root).unwrap(), doc);
         }
         let expected = self.expected.clone();
         let root = root.to_owned();
@@ -341,23 +352,30 @@ impl Workspace {
             ui.label("Compare with disk. Restoring opens unsaved tabs without writing files.");
             state.selected = state.selected.min(state.candidates.len() - 1);
             egui::ComboBox::from_id_salt("recover-list")
-                .selected_text(
-                    state.candidates[state.selected]
-                        .draft
-                        .relative
-                        .display()
-                        .to_string(),
-                )
+                .selected_text(format!(
+                    "{} · {}",
+                    state.selected + 1,
+                    state.candidates[state.selected].draft.relative.display()
+                ))
                 .show_ui(ui, |ui| {
                     for (i, candidate) in state.candidates.iter().enumerate() {
                         ui.selectable_value(
                             &mut state.selected,
                             i,
-                            candidate.draft.relative.display().to_string(),
+                            format!("{} · {}", i + 1, candidate.draft.relative.display()),
                         );
                     }
                 });
             let c = &state.candidates[state.selected];
+            if state
+                .candidates
+                .iter()
+                .filter(|other| other.draft.relative == c.draft.relative)
+                .count()
+                > 1
+            {
+                ui.label("Multiple drafts for this file. Newer drafts appear last. Save a copy before restoring another version.");
+            }
             if c.disk.is_none() {
                 ui.label("Disk version unavailable. Restore and use Save As to keep a copy.");
             }
@@ -451,5 +469,39 @@ fn journal_distinguishes_saved_discarded_and_recoverable_edits() -> io::Result<(
     assert!(load(&root, &path)?.candidates.is_empty());
     write(&root, &path, expected, vec![])?;
     assert!(!path.exists());
+    Ok(())
+}
+
+#[test]
+fn deferred_and_new_drafts_survive_reopening_the_same_file() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().canonicalize()?;
+    let journal = root.join("journal");
+    let relative = Path::new("source");
+    let file = root.join(relative);
+    fs::write(&file, "base")?;
+    let mut drafts = Vec::new();
+    for edit in ["deferred", "new", "new"] {
+        let mut editor = Editor::default();
+        editor.restore_revision(&root, &file, edit.into())?;
+        append_edit(&mut drafts, relative, &editor.documents()[0]);
+    }
+    write(&root, &journal, None, drafts)?;
+    for changed in [false, true] {
+        if changed {
+            fs::write(&file, "external")?;
+        }
+        let loaded = load(&root, &journal)?;
+        assert_eq!(loaded.candidates.len(), 2);
+        assert_eq!(loaded.candidates[0].draft.text, "deferred");
+        assert_eq!(loaded.candidates[1].draft.text, "new");
+        assert_eq!(
+            fs::read_to_string(&file)?,
+            if changed { "external" } else { "base" }
+        );
+    }
+    fs::remove_file(&file)?;
+    assert_eq!(load(&root, &journal)?.candidates.len(), 2);
+    assert!(!file.exists());
     Ok(())
 }

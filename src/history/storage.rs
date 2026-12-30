@@ -395,8 +395,11 @@ fn decode_path(bytes: Vec<u8>) -> Option<PathBuf> {
         return None;
     }
     let units: Vec<_> = bytes
-        .chunks_exact(2)
-        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .copied()
+        .map(u16::from_le_bytes)
         .collect();
     Some(OsString::from_wide(&units).into())
 }

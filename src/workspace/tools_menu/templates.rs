@@ -575,7 +575,7 @@ fn instantiate(template: &Path, destination: &Path) -> io::Result<PathBuf> {
 mod tests {
     use super::*;
 
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(target_os = "linux", target_os = "macos", windows))]
     #[test]
     fn captures_project_structure_and_binary_files_without_credentials_or_overwrite()
     -> io::Result<()> {

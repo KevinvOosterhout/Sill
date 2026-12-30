@@ -266,7 +266,30 @@ pub(crate) fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(windows)]
+pub(crate) fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
+
+    fn wide(path: &Path) -> io::Result<Vec<u16>> {
+        let mut units: Vec<_> = path.as_os_str().encode_wide().collect();
+        if units.contains(&0) {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "NUL in path"));
+        }
+        units.push(0);
+        Ok(units)
+    }
+
+    let (from, to) = (wide(from)?, wide(to)?);
+    // Both strings are live and NUL-terminated. Zero flags disallow replacement
+    // and copy/delete fallbacks, including when Trash is on another volume.
+    if unsafe { MoveFileExW(from.as_ptr(), to.as_ptr(), 0) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub(crate) fn rename_exclusive(from: &Path, to: &Path) -> io::Result<()> {
     if from.is_dir() {
         return Err(io::Error::new(
@@ -330,6 +353,50 @@ fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn directory_operations_preserve_nested_contents_and_refuse_collisions() -> io::Result<()> {
+        let project = tempfile::tempdir()?;
+        let root = project.path().canonicalize()?;
+        let source = root.join("original");
+        fs::create_dir_all(source.join("nested"))?;
+        fs::write(source.join("nested/file"), "original")?;
+        let stamp = EntryStamp::read(&root, &source)?;
+        change_entry(
+            &root,
+            &source,
+            EntryOperation::Duplicate,
+            &stamp,
+            Path::new("copy"),
+        )?;
+        let copy = root.join("copy");
+        assert_eq!(fs::read_to_string(copy.join("nested/file"))?, "original");
+        fs::write(copy.join("nested/file"), "keep")?;
+        assert!(rename_exclusive(&source, &copy).is_err());
+        assert_eq!(fs::read_to_string(copy.join("nested/file"))?, "keep");
+        change_entry(
+            &root,
+            &source,
+            EntryOperation::Rename,
+            &stamp,
+            Path::new("renamed"),
+        )?;
+        assert!(!source.exists());
+        let renamed = root.join("renamed");
+        let stamp = EntryStamp::read(&root, &renamed)?;
+        change_entry(
+            &root,
+            &renamed,
+            EntryOperation::Move,
+            &stamp,
+            Path::new("copy/moved"),
+        )?;
+        assert_eq!(
+            fs::read_to_string(copy.join("moved/nested/file"))?,
+            "original"
+        );
+        Ok(())
+    }
 
     #[test]
     fn project_file_moves_and_copies_do_not_overwrite_or_follow_links() -> io::Result<()> {

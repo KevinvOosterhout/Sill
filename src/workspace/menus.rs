@@ -1022,7 +1022,7 @@ mod tests {
                 })
                 .to_vec()
         };
-        for (delete, modifiers) in [
+        let shortcuts = [
             (egui::Key::Delete, Modifiers::NONE),
             #[cfg(target_os = "macos")]
             (egui::Key::Backspace, Modifiers::NONE),
@@ -1031,7 +1031,8 @@ mod tests {
                 egui::Key::Backspace,
                 Modifiers::MAC_CMD | Modifiers::COMMAND,
             ),
-        ] {
+        ];
+        for (delete, modifiers) in shortcuts {
             ui.click(&mut workspace, "target.txt");
             ui.render_with_modifiers(&mut workspace, keystroke(delete, modifiers), modifiers);
             let frame = ui.render(&mut workspace, vec![]);
@@ -1464,12 +1465,17 @@ mod tests {
         fs::create_dir(root.join("work"))?;
         fs::write(root.join(".env"), "SILL_TASK_TEST=base\n")?;
         fs::write(root.join(".env.local"), "SILL_TASK_TEST=override\n")?;
+        let (program, args) = if cfg!(windows) {
+            ("cmd.exe", vec!["/D", "/C", "echo", "%SILL_TASK_TEST%"])
+        } else {
+            ("/bin/sh", vec!["-c", r#"printf '%s' "$SILL_TASK_TEST""#])
+        };
         fs::write(
             root.join(".sill/configurations.json"),
-            r#"[{
-                "name":"Environment fixture","kind":"run","program":"/bin/sh",
-                "cwd":"work","args":["-c","printf '%s' \"$SILL_TASK_TEST\""]
-            }]"#,
+            serde_json::to_vec(&serde_json::json!([{
+                "name":"Environment fixture","kind":"run","program":program,
+                "cwd":"work","args":args
+            }]))?,
         )?;
         let mut workspace = Workspace::new(Project::open(root)?);
         let mut ui = MenuHarness::new();
@@ -1501,7 +1507,7 @@ mod tests {
         }
         let task = workspace.console_runner(target).unwrap();
         assert_eq!(task.state(), crate::runner::TaskState::Succeeded);
-        assert_eq!(task.output(), "override");
+        assert_eq!(task.output().trim_end(), "override");
         Ok(())
     }
 

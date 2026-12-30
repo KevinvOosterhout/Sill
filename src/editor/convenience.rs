@@ -927,15 +927,24 @@ impl Editor {
     }
 
     pub(crate) fn relocate_paths(&mut self, from: &Path, to: &Path) {
+        let relocated = |path: &Path| {
+            let suffix = path.strip_prefix(from).ok()?;
+            // Joining an empty suffix adds a directory separator to a file name.
+            Some(if suffix.as_os_str().is_empty() {
+                to.to_owned()
+            } else {
+                to.join(suffix)
+            })
+        };
         let moves: BTreeMap<_, _> = self
             .documents
             .iter()
-            .filter_map(|doc| Some((doc.path.clone(), to.join(doc.path.strip_prefix(from).ok()?))))
+            .filter_map(|doc| Some((doc.path.clone(), relocated(&doc.path)?)))
             .collect();
         self.reconcile_resources(&moves, &[]);
         let remap = |path: &mut PathBuf| {
-            if let Ok(relative) = path.strip_prefix(from) {
-                *path = to.join(relative);
+            if let Some(new_path) = relocated(path) {
+                *path = new_path;
             }
         };
         for location in self
@@ -1837,4 +1846,32 @@ fn indent_template(
     }
     output.push_str(&text[previous..]);
     (output, stops)
+}
+
+#[test]
+fn save_after_file_and_parent_rename_uses_the_new_path() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let root = dir.path().canonicalize()?;
+    let parent = root.join("folder");
+    std::fs::create_dir(&parent)?;
+    let source = parent.join("old.txt");
+    std::fs::write(&source, "before")?;
+    let mut editor = Editor::default();
+    editor.open_now(&source)?;
+    let renamed = parent.join("new.txt");
+    std::fs::rename(&source, &renamed)?;
+    editor.relocate_paths(&source, &renamed);
+    assert_eq!(
+        editor.active_path().unwrap().as_os_str(),
+        renamed.as_os_str()
+    );
+    editor.restore_revision(&root, &renamed, "after".into())?;
+    assert!(editor.has_dirty_under(&parent));
+    editor.save_active()?;
+    let moved = root.join("moved");
+    std::fs::rename(&parent, &moved)?;
+    editor.relocate_paths(&parent, &moved);
+    assert_eq!(editor.active_path().unwrap(), moved.join("new.txt"));
+    assert_eq!(std::fs::read_to_string(moved.join("new.txt"))?, "after");
+    Ok(())
 }
