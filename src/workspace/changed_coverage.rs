@@ -198,9 +198,6 @@ impl Workspace {
         if let Some(error) = &state.error {
             ui.label(error);
         }
-        if state.pending.is_some() {
-            ui.spinner();
-        }
         ui.weak("Working files vs HEAD · only lines in the coverage report");
         if state.limited {
             ui.weak("Showing the first 100 changed files with coverage.");
@@ -250,6 +247,10 @@ impl Workspace {
             ui.strong(format!("{hits}/{total} changed lines covered"));
         } else if state.pending.is_none() {
             ui.weak("No current coverage for changed executable lines.");
+        }
+        // Keep the existing links in place during a background Git refresh.
+        if state.pending.is_some() {
+            ui.spinner();
         }
         if let Some((path, line)) = target {
             let start = Position {

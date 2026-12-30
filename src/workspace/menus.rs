@@ -2841,10 +2841,12 @@ mod tests {
             super::super::COMMIT_SHORTCUT,
         );
         ui.click(&mut workspace, &commit);
-        ui.ctx.style_mut(|style| style.animation_time = 0.);
         ui.click(&mut workspace, "Changed line coverage");
+        // Workspace rendering swaps in a cached style. Complete the expansion
+        // in the context before hit testing a link inside the clipped panel.
+        ui.ctx.clear_animations();
         ui.wait_for(&mut workspace, "sample.txt · 1/2 (50%)");
-        // The loading spinner changes the position and widget ID of the link.
+        // Wait for the comparison against the latest Git revision.
         let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while !workspace
             .tests
@@ -2858,7 +2860,12 @@ mod tests {
             ui.render(&mut workspace, vec![]);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
-        ui.click(&mut workspace, "sample.txt · 1/2 (50%)");
+        ui.activate(&mut workspace, "sample.txt · 1/2 (50%)");
+        assert!(
+            workspace.editor.opening_file() || workspace.editor.active_path().is_some(),
+            "Coverage link did not request a file: {:?}",
+            workspace.error
+        );
         ui.wait_for_open(&mut workspace);
         ui.render(&mut workspace, vec![]);
         assert_eq!(workspace.editor.active_path(), Some(file.as_path()));
