@@ -17,6 +17,12 @@ Sill targets early adopters. Publish source first. A successful CI run produces 
 
 Start with the [build prerequisites](README.md#build-from-source) and Python 3. Use a clean checkout and a fresh dist directory. On macOS or Linux, `packaging/source.sh` exports **HEAD** with the eframe patch, Cargo sources and offline configuration. Extract the resulting archive, enter its top-level directory and run `cargo build --frozen --release` or the appropriate packaging command. The source archive includes REVISION. GitHub's automatic source snapshots omit registry sources.
 
+## macOS runners
+
+On Sill’s `main` branch, Desktop checks and Alpha packages use the self-hosted runner labeled `macOS` and `ARM64`. It needs Xcode Command Line Tools, an accepted Xcode license, Python 3 and network access to install the job-local Rust toolchain. Each packaging run uses its own source artifact. The Mac produces an ad hoc DMG without signing credentials.
+
+Pull requests, forks and release tags use GitHub-hosted Macs. If a main build is queued, check that the Apple Silicon runner is online and available to the repository.
+
 ## Optional signing
 
 Branch builds use ad hoc signing on macOS and no Windows publisher signature. Debian packages are unsigned. For local signing set MAC_SIGN_IDENTITY and a MAC_NOTARY_PROFILE configured in Keychain, or WINDOWS_SIGN_THUMBPRINT for a certificate in the current user's store with SignTool installed.

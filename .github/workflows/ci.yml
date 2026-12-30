@@ -8,11 +8,20 @@ permissions:
   contents: read
 
 jobs:
+  apple-silicon:
+    if: github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+    uses: ./.github/workflows/macos.yml
+    with:
+      package: false
+
   check:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025, ubuntu-24.04]
+        os: >-
+          ${{ fromJSON(github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && github.event_name == 'push'
+              && '["windows-2025","ubuntu-24.04"]'
+              || '["macos-26","windows-2025","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:

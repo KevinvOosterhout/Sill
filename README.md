@@ -7,7 +7,7 @@ Sill is an open-source desktop editor for developers who want an alternative to 
 
 Built in Rust, Sill supports Python, JavaScript, TypeScript, Vue/Nuxt, and Rust. Each project opens in its own window with separate tabs, task configurations, and output. The editor runs locally and stores project state on your machine.
 
-**Try the alpha.** [Download an installer](https://github.com/KevinvOosterhout/Sill/releases) for Apple Silicon Macs (DMG), Windows x64 (MSI), or Debian-compatible Linux x64 (DEB). Each release lists the checks performed, signing status, checksums, and matching source. No minimum OS versions have been verified.
+**Try the alpha.** [Build from source](#build-from-source) or check [Releases](https://github.com/KevinvOosterhout/Sill/releases) for available installers, checksums, and signing status. Sill targets Apple Silicon Macs (DMG), Windows x64 (MSI), and Debian-compatible Linux x64 (DEB). No minimum OS versions have been verified.
 
 **Contributing.** We built Sill with the help of AI. We welcome [issues](https://github.com/KevinvOosterhout/Sill/issues/new/choose) and [pull requests](CONTRIBUTING.md#submit-a-change), including AI-assisted contributions. Please review and test your changes before submitting them.
 

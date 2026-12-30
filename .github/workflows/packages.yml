@@ -6,6 +6,7 @@ on:
     paths:
       - 'packaging/**'
       - '.github/workflows/packages.yml'
+      - '.github/workflows/macos.yml'
       - 'scripts/bundle-macos.sh'
       - 'Cargo.toml'
   workflow_dispatch:
@@ -14,12 +15,22 @@ permissions:
   contents: read
 
 jobs:
+  apple-silicon:
+    needs: source
+    if: github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    uses: ./.github/workflows/macos.yml
+    with:
+      package: true
+
   package:
     needs: source
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025, ubuntu-24.04]
+        os: >-
+          ${{ fromJSON(github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+              && '["windows-2025","ubuntu-24.04"]'
+              || '["macos-26","windows-2025","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -113,7 +124,11 @@ jobs:
           if-no-files-found: error
 
   verify:
-    needs: [source, package]
+    needs: [source, package, apple-silicon]
+    # The hosted matrix includes macOS when the self-hosted job is skipped.
+    if: >-
+      !cancelled() && needs.source.result == 'success' && needs.package.result == 'success' &&
+      (needs.apple-silicon.result == 'success' || needs.apple-silicon.result == 'skipped')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -134,7 +149,7 @@ jobs:
           if-no-files-found: error
 
   draft:
-    if: github.ref_type == 'tag'
+    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref_type == 'tag' }}
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
