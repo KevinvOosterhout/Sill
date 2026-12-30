@@ -16,8 +16,8 @@ We welcome AI-assisted pull requests. As with any contribution, please review an
 
 1. Fork the repository and create a branch. Keep each change focused on one workflow.
 2. Add a regression test. For a menu action, test discovery, keyboard access, error recovery, and focus returning to the editor.
-3. Run the checks below. See [integration and performance checks](README.md#verify) for workflows that require real tools.
-4. Open a pull request describing the user-visible change, checks run, and anything you could not verify. Include documentation for changed commands or setup.
+3. Run the checks below. Run the relevant [integration checks](docs/testing.md#integration-checks) and [performance checks](docs/benchmarks.md#performance-regression-checks).
+4. Open a pull request describing the user-visible change, checks run, and anything you could not verify. Update the [user guide](docs/user-guide.md) for changed commands or setup.
 
 ```sh
 cargo fmt --all -- --check
