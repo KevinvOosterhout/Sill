@@ -1,0 +1,12 @@
+/target/
+/.sill/
+.DS_Store
+__pycache__/
+.env
+.env.*
+*.p12
+*.pfx
+*.p8
+*.key
+/assets/Assets.car
+/dist/

@@ -1,0 +1,22 @@
+# Contributing to Sill
+
+Start with the [build instructions](README.md#build-from-source). Keep the locked dependencies and local eframe patch. Use a disposable project for testing changes to files, Git, task execution, and recovery. Set `SILL_CONFIG_DIR` to a new temporary directory to keep test settings and recovery journals separate.
+
+## Report a problem
+
+[Open an issue](https://github.com/KevinvOosterhout/Sill/issues/new) with your OS and architecture, Sill version or commit, launch method, and the smallest steps that reproduce it. Include expected and actual behavior. Remove private paths, tokens, and project data. For sensitive reports use the [private reporting guidance](SECURITY.md).
+
+## Submit a change
+
+1. Fork the repository and create a branch. Keep each change focused on one workflow.
+2. Add a regression test. For a menu action, test discovery, keyboard access, error recovery, and focus returning to the editor.
+3. Run the checks below. See [integration and performance checks](README.md#verify) for workflows that require real tools.
+4. Open a pull request describing the user-visible change, checks run, and anything you could not verify. Include documentation for changed commands or setup.
+
+```sh
+cargo fmt --all -- --check
+cargo test --locked
+cargo clippy --locked --all-targets -- -D warnings
+```
+
+Submit only material you have permission to contribute under GPL-3.0-only. Preserve third-party attribution and document new dependencies or bundled assets in [third-party notices](THIRD_PARTY.md).

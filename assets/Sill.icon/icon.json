@@ -1,0 +1,23 @@
+{
+  "fill": {
+    "solid": "srgb:0.018,0.109,0.132,1.0"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "sill-icon.png",
+          "name": "Sill",
+          "position": {
+            "scale": 1.15,
+            "translation-in-points": [0, 0]
+          }
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": ["macOS"]
+  }
+}
