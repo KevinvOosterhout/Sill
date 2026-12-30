@@ -1,0 +1,127 @@
+name: Publish verified main alpha
+on:
+  push:
+    branches: [release/publish-alpha-3-856a1df]
+    paths: [.github/workflows/publish-main-alpha.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'KevinvOosterhout/Sill'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the five verified artifacts from main
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52768926939
+          artifact-ids: '18249555462,18249241253,18249006436,18247927631,18247903986'
+          path: dist
+          merge-multiple: true
+      - name: Check revision, verify hashes and publish the prerelease
+        working-directory: dist
+        shell: bash
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          REV: 856a1df6876564109904ef87f246b0ffcde42af0
+          TAG: v0.1.0-alpha.3+main.856a1df
+        run: |
+          set -euo pipefail
+          echo '205db3feb8db1c319eb915dd06ce1d3a7326c646f61e00c489616000cac37aaf  SHA256SUMS' | sha256sum -c -
+          sha256sum --strict -c SHA256SUMS
+          test "$(tar -xOf Sill-0.1.0-alpha.3-source.tar.gz Sill-0.1.0-alpha.3-source/REVISION)" = "$REV"
+          cat > ../notes.md <<'NOTES'
+          Sill is a local desktop editor for Python, JavaScript, TypeScript, Vue/Nuxt and Rust. This alpha is for early adopters. Keep backups and open a sample folder in **Restricted mode** first.
+
+          ## Install
+
+          | Platform | Download | How to install |
+          | --- | --- | --- |
+          | macOS on Apple Silicon | [DMG](BASE/Sill-0.1.0-alpha.3-macos-arm64-ad-hoc.dmg) | Open the image and drag Sill into Applications. The app is ad hoc signed, without Developer ID or notarization. |
+          | Windows x64 | [MSI](BASE/Sill-0.1.0-alpha.3-windows-x64-unsigned.msi) | Run the unsigned installer and open Sill from Start. |
+          | Debian-compatible Linux x64 | [DEB](BASE/DEBNAME) | From the download directory, run `sudo apt install ./DEBNAME`. The package is unsigned. |
+
+          Compare the file’s SHA-256 digest with [SHA256SUMS](BASE/SHA256SUMS). Gatekeeper and SmartScreen may warn or block installation. If you cannot verify a download, use the [matching source archive](BASE/Sill-0.1.0-alpha.3-source.tar.gz). It includes Cargo dependencies and the build scripts. Install the [build prerequisites](https://github.com/KevinvOosterhout/Sill/blob/856a1df6876564109904ef87f246b0ffcde42af0/README.md#build-from-source), extract the archive and run `cargo build --frozen --release` in the extracted directory.
+
+          ## Checks and limitations
+
+          These installers come from [main at 856a1df](https://github.com/KevinvOosterhout/Sill/commit/856a1df6876564109904ef87f246b0ffcde42af0). The tag’s build metadata identifies the exact commit. The app version is 0.1.0-alpha.3.
+
+          [Desktop checks](https://github.com/KevinvOosterhout/Sill/actions/runs/52768926850) and [packaging](https://github.com/KevinvOosterhout/Sill/actions/runs/52768926939) passed on all three platforms.
+
+          - **macOS 27.2 arm64** — 424 tests passed. The runner verified the app architecture, ad hoc signature and disk image.
+          - **Windows Server 2025 x64, build 26100** — 386 tests passed. Installation, program files, Start menu shortcut and uninstall were checked.
+          - **Ubuntu 24.04.5 LTS x64** — 420 tests passed. Installation, opening a sample folder on X11 under Xvfb and removal were checked.
+
+          These are CI environments. Minimum OS versions, interactive macOS and Windows launches, Wayland, upgrades and the full desktop recovery checklist remain unverified for this build. Windows and Linux require working OpenGL drivers. If a window fails to appear on Wayland, try X11.
+
+          [Report a bug](https://github.com/KevinvOosterhout/Sill/issues/new?template=bug_report.yml) with your OS, architecture and steps to reproduce it. Remove private paths and project content from reports.
+          NOTES
+          python3 - <<'PY'
+          import hashlib, json, os, subprocess
+          from pathlib import Path
+          from urllib.parse import quote
+
+          repo = os.environ["GH_REPO"]
+          rev = os.environ["REV"]
+          tag = os.environ["TAG"]
+          base = "repos/" + repo
+          def api(path, **data):
+              args = ["gh","api",base + path]
+              if data:
+                  args += ["-X", "PATCH" if path.startswith("/releases/") else "POST", "--input", "-"]
+              return json.loads(subprocess.check_output(args, input=json.dumps(data).encode() if data else None))
+
+          assert api("/git/ref/heads/main")["object"]["sha"] == rev
+          for run in (52768926939, 52768926850):
+              info = api("/actions/runs/" + str(run))
+              assert info["head_sha"] == rev and info["head_branch"] == "main" and info["conclusion"] == "success"
+          files = [line.split("  ")[1] for line in Path("SHA256SUMS").read_text().splitlines()]
+          assert len(files) == 4 and set(os.listdir(".")) == set(files + ["SHA256SUMS"])
+          assert not api("/git/matching-refs/tags/" + quote(tag, safe=""))
+          assert not any(r["tag_name"] == tag for r in api("/releases"))
+          def notes(deb):
+              url = "https://github.com/" + repo + "/releases/download/" + quote(tag,safe="")
+              return Path("../notes.md").read_text().replace("BASE/",url + "/").replace("DEBNAME",deb)
+          deb = next(name for name in files if name.endswith(".deb"))
+          draft = api("/releases", tag_name=tag, target_commitish=rev, name="Sill 0.1.0-alpha.3", draft=True, prerelease=True, make_latest="false", body=notes(deb))
+          assert draft["draft"] and draft["prerelease"] and draft["target_commitish"] == rev
+          path = "/releases/" + str(draft["id"])
+          print("Draft", draft["id"],flush=True)
+          def upload(name):
+              url = "https://uploads.github.com/" + base + path + "/assets?name=" + quote(name,safe="")
+              result = json.loads(subprocess.check_output(["gh","api",url,"--input",name,"-H","Content-Type: application/octet-stream"]))
+              assert result["state"] == "uploaded"
+              assert result["size"] == Path(name).stat().st_size
+              digest = "sha256:" + hashlib.sha256(Path(name).read_bytes()).hexdigest()
+              assert result["digest"] == digest
+              print(result["name"],digest,flush=True)
+              return result["name"],digest
+
+          expected = {}
+          for name in files:
+              actual,digest = upload(name)
+              if actual != name:
+                  assert name == deb and actual.endswith(".deb") and actual.isascii() and all(c.isalnum() or c in ".-_" for c in actual)
+                  sums = Path("SHA256SUMS")
+                  sums.write_text(sums.read_text().replace(name,actual))
+                  deb = actual
+              expected[actual] = digest
+          name,digest = upload("SHA256SUMS")
+          assert name == "SHA256SUMS"
+          expected[name] = digest
+          def verify(rel):
+              assert rel["tag_name"] == tag and rel["prerelease"] and len(rel["assets"]) == 5
+              assert {a["name"]:a["digest"] for a in rel["assets"] if a["state"] == "uploaded"} == expected
+          verify(api(path))
+          annotated = api("/git/tags",tag=tag,message="Sill 0.1.0-alpha.3 from main at 856a1df",object=rev,type="commit")
+          api("/git/refs",ref="refs/tags/" + tag,sha=annotated["sha"])
+          assert api("/commits/" + quote(tag,safe=""))["sha"] == rev
+          published = api(path,draft=False,prerelease=True,make_latest="false",body=notes(deb))
+          verify(published)
+          assert not published["draft"]
+          print(published["html_url"])
+          PY
