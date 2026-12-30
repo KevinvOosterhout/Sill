@@ -500,6 +500,15 @@ impl Workspace {
             return;
         }
         let root = self.project.root.clone();
+        if dialog.operation != EntryOperation::Duplicate
+            && let Some(other) = crate::app::other_project_for_entry(ctx, &root, &dialog.path)
+        {
+            self.error = Some(format!(
+                "This entry is shared with another project. Save your edits and close the project at {} before retrying.",
+                other.display()
+            ));
+            return;
+        }
         if matches!(
             dialog.operation,
             EntryOperation::Rename | EntryOperation::Move
@@ -1378,6 +1387,62 @@ mod tests {
     use super::*;
     use crate::project::Project;
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn moving_a_folder_protects_unsaved_tabs_and_overlapping_projects() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().canonicalize()?;
+        let folder = root.join("folder");
+        let nested = folder.join("nested");
+        fs::create_dir_all(&nested)?;
+        let file = nested.join("notes.txt");
+        fs::write(&file, "saved")?;
+        let ctx = egui::Context::default();
+        let mut workspace = Workspace::new(Project::open(&root)?);
+        let dialog = || -> io::Result<ManageEntry> {
+            Ok(ManageEntry {
+                path: folder.clone(),
+                operation: EntryOperation::Move,
+                destination: "moved".to_owned(),
+                stamp: EntryStamp::read(&root, &folder)?,
+                focus: false,
+            })
+        };
+        let pending = dialog()?;
+        workspace
+            .editor
+            .restore_revision(&root, &file, "draft".into())?;
+        workspace.commit_management(&ctx, pending);
+        assert!(
+            workspace
+                .error
+                .take()
+                .unwrap()
+                .contains("Save affected tabs")
+        );
+        assert_eq!(workspace.editor.code_source(&file)?, "draft");
+        assert_eq!(fs::read_to_string(&file)?, "saved");
+
+        workspace.editor.save_active()?;
+        ctx.data_mut(|data| {
+            data.insert_temp(
+                egui::Id::new("open-project-roots"),
+                std::sync::Arc::new(vec![root.clone(), nested.clone()]),
+            );
+        });
+        workspace.commit_management(&ctx, dialog()?);
+        assert!(workspace.error.take().unwrap().contains("another project"));
+        assert_eq!(fs::read_to_string(&file)?, "draft");
+        assert_eq!(
+            crate::app::other_project_for_entry(&ctx, &nested, &file),
+            Some(root.clone())
+        );
+        assert_eq!(
+            crate::app::other_project_for_entry(&ctx, &root, &root.join("other")),
+            None
+        );
+        Ok(())
+    }
 
     #[test]
     fn starter_templates_create_only_new_project_files() -> io::Result<()> {

@@ -965,6 +965,22 @@ pub(crate) fn has_open_project_in(ctx: &egui::Context, directory: &Path) -> bool
     })
 }
 
+/// Overlapping project windows have independent tabs and recovery journals.
+pub(crate) fn other_project_for_entry(
+    ctx: &egui::Context,
+    current: &Path,
+    entry: &Path,
+) -> Option<PathBuf> {
+    ctx.data(|data| {
+        data.get_temp::<Arc<Vec<PathBuf>>>(egui::Id::new("open-project-roots"))?
+            .iter()
+            .find(|root| {
+                root.as_path() != current && (root.starts_with(entry) || entry.starts_with(root))
+            })
+            .cloned()
+    })
+}
+
 fn project_path_input(path: &mut String, width: f32) -> egui::TextEdit<'_> {
     theme::text_field(path)
         .id(egui::Id::new(FOLDER_PATH_ID))

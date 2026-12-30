@@ -338,8 +338,12 @@ fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
         .map(PathBuf::from)
         .or_else(|| dirs::data_local_dir().map(|directory| directory.join("Sill")))
         .ok_or_else(|| io::Error::other("Sill’s local data directory is unavailable."))?;
-    let trash = home.join("trash");
-    fs::create_dir_all(&trash)?;
+    move_to_recovery(path, &home.join("trash"))
+}
+
+#[cfg(any(test, not(target_os = "macos")))]
+fn move_to_recovery(path: &Path, trash: &Path) -> io::Result<Option<PathBuf>> {
+    fs::create_dir_all(trash)?;
     let recovery = tempfile::Builder::new()
         .prefix("recovery-")
         .tempdir_in(trash)?;
@@ -353,6 +357,30 @@ fn trash(path: &Path) -> io::Result<Option<PathBuf>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recovery_directory_failure_keeps_the_original_and_retries_are_recoverable() -> io::Result<()>
+    {
+        let project = tempfile::tempdir()?;
+        let source = project.path().join("folder");
+        fs::create_dir(&source)?;
+        fs::write(source.join("notes"), "keep")?;
+        let blocked = project.path().join("blocked");
+        fs::write(&blocked, "occupied")?;
+        assert!(move_to_recovery(&source, &blocked).is_err());
+        assert_eq!(fs::read_to_string(source.join("notes"))?, "keep");
+        assert_eq!(fs::read_to_string(blocked)?, "occupied");
+        let trash = project.path().join("trash");
+        let saved = move_to_recovery(&source, &trash)?.unwrap();
+        assert!(!source.exists());
+        assert_eq!(fs::read_to_string(saved.join("notes"))?, "keep");
+        fs::write(&source, "a file with the same name")?;
+        let copy = move_to_recovery(&source, &trash)?.unwrap();
+        assert_ne!(saved, copy);
+        assert_eq!(fs::read_to_string(copy)?, "a file with the same name");
+        assert_eq!(fs::read_to_string(saved.join("notes"))?, "keep");
+        Ok(())
+    }
 
     #[test]
     fn directory_operations_preserve_nested_contents_and_refuse_collisions() -> io::Result<()> {
