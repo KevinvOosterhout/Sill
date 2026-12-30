@@ -78,6 +78,15 @@ fn main() -> eframe::Result {
 fn native_options() -> eframe::NativeOptions {
     #[cfg(target_os = "macos")]
     let renderer = std::env::var("SILL_RENDERER").ok();
+    // Let macOS use the native bundle icon and supply the other desktops
+    // with an icon even when started from the command line.
+    #[cfg(target_os = "macos")]
+    let icon = egui::IconData::default();
+    #[cfg(not(target_os = "macos"))]
+    let icon = eframe::icon_data::from_png_bytes(include_bytes!(
+        "../assets/Sill.icon/Assets/sill-icon.png"
+    ))
+    .unwrap_or_default();
     eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title(if cfg!(target_os = "macos") {
@@ -86,8 +95,7 @@ fn native_options() -> eframe::NativeOptions {
             } else {
                 "Sill — Projects"
             })
-            // An empty icon tells eframe to preserve the platform's application icon.
-            .with_icon(egui::IconData::default())
+            .with_icon(icon)
             .with_inner_size([840.0, 510.0])
             .with_min_inner_size([510.0, 360.0]),
         #[cfg(target_os = "macos")]

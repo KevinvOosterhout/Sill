@@ -2832,7 +2832,8 @@ mod tests {
         ui.click(&mut workspace, &commit);
         ui.click(&mut workspace, "Changed line coverage");
         ui.wait_for(&mut workspace, "sample.txt · 1/2 (50%)");
-        ui.click(&mut workspace, "sample.txt · 1/2 (50%)");
+        // The coverage row can still be moving as the section expands.
+        ui.activate(&mut workspace, "sample.txt · 1/2 (50%)");
         ui.wait_for_open(&mut workspace);
         ui.render(&mut workspace, vec![]);
         assert_eq!(workspace.editor.active_path(), Some(file.as_path()));

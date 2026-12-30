@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Sill" Manufacturer="The Sill Contributors" Version="$(var.Version)"
+           UpgradeCode="37C79A5F-96FB-44BF-A300-C4BB12EB4633" Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Sill is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Sill.ico" SourceFile="packaging\Sill.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Sill.ico" />
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Sill">
+        <Component Id="Editor" Guid="*">
+          <File Id="SillExe" Source="target\msi\sill.exe" KeyPath="yes">
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Sill" Advertise="yes"
+                      WorkingDirectory="INSTALLFOLDER" Icon="Sill.ico" />
+          </File>
+        </Component>
+        <Component Id="License" Guid="*"><File Source="LICENSE" KeyPath="yes" /></Component>
+        <Component Id="Notices" Guid="*"><File Source="target\msi\NOTICES.txt" KeyPath="yes" /></Component>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main" Title="Sill" Level="1">
+      <ComponentRef Id="Editor" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="Notices" />
+    </Feature>
+  </Package>
+</Wix>
