@@ -1,7 +1,7 @@
 # ![Sill logo](docs/sill-icon.png) Sill
 
-[![Desktop checks](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml)
-[![Alpha packages](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml/badge.svg?branch=main)](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml)
+[![Desktop checks](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml)
+[![Nightly and tagged releases](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml/badge.svg?branch=main)](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml)
 
 Sill is an open-source desktop code editor with keyboard shortcuts and workflows familiar to JetBrains IDE users. Built in Rust, it supports Python, JavaScript, TypeScript, Vue/Nuxt and Rust. Each project opens in its own window with separate tabs, tasks and output.
 
@@ -13,7 +13,7 @@ Double-tap **Shift** to [search files and symbols](docs/search-and-editing.md). 
 
 ## Try the alpha
 
-Check [Releases](https://github.com/KevinvOosterhout/Sill/releases) for installers, checksums and signing status for Apple Silicon Macs (DMG), Windows x64 (MSI) and Debian-compatible Linux x64 (DEB). Minimum OS versions are unverified.
+Choose a [tagged release](https://github.com/KevinvOosterhout/Sill/releases) or try the [latest nightly from main](https://github.com/KevinvOosterhout/Sill/releases/tag/nightly). Each includes installers for Apple Silicon Macs (DMG), Windows x64 (MSI) and Debian-compatible Linux x64 (DEB), matching source and SHA-256 checksums. Check the release notes for signing status. Minimum OS versions are unverified.
 
 Start with a sample folder in [Restricted mode](docs/user-guide.md#work-in-a-project). Keep backups and review the [alpha limitations](docs/user-guide.md#alpha-limitations) before using Sill on real projects.
 

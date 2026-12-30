@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../dist"
 version=$1
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-alpha\.[1-9][0-9]{0,2})?$ ]]
 shopt -s nullglob
 mac=(Sill-"$version"-macos-arm64-*.dmg)
 win=(Sill-"$version"-windows-x64-*.msi)

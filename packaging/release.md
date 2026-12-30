@@ -6,4 +6,4 @@ Sill is an early desktop editor. Keep backups when trying it on real projects. O
 
 The DEB is unsigned. Gatekeeper or SmartScreen may warn about or block a new or unsigned build. If you cannot verify it, build from the matching source instead. Compare the package's SHA-256 digest with SHA256SUMS. The source archive includes Cargo dependencies and the build scripts. Use `cargo build --frozen --release` after installing the prerequisites in the README.
 
-**Maintainer review before publication** — Replace this paragraph with the exact tested OS versions, display sessions, signing status, known limitations and workarounds. Confirm that all three packages pass the documented desktop checks.
+Minimum OS versions are unverified. Please include the build version or commit and your OS when reporting problems.

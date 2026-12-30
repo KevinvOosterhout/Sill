@@ -1,10 +1,6 @@
-name: Apple Silicon
+name: Apple Silicon installer
 on:
   workflow_call:
-    inputs:
-      package:
-        type: boolean
-        required: true
 
 permissions:
   contents: read
@@ -39,7 +35,7 @@ jobs:
             https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
           echo '217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8  rustup-init' | shasum -a 256 -c -
           chmod +x rustup-init
-          ./rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1 --component rustfmt,clippy
+          ./rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1
       - name: Check the Mac build prerequisites
         shell: bash
         run: |
@@ -55,32 +51,12 @@ jobs:
           xcrun --sdk macosx --show-sdk-version
           python3 --version
           "$CARGO_HOME/bin/cargo" --version
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        if: ${{ !inputs.package }}
-        with:
-          persist-credentials: false
-      - name: Check formatting, tests and Clippy
-        if: ${{ !inputs.package }}
-        shell: bash
-        env:
-          WORK: ${{ steps.scratch.outputs.work }}
-        run: |
-          set -euo pipefail
-          git archive "$GITHUB_SHA" | tar xf - -C "$WORK/source"
-          cd "$WORK/source"
-          export HOME="$WORK/home" RUST_TEST_THREADS=4
-          unset RUSTC_WRAPPER CARGO_TARGET_DIR
-          cargo fmt --all -- --check
-          cargo test --locked
-          cargo clippy --locked --all-targets -- -D warnings
       - name: Download the source from this run
-        if: inputs.package
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: sill-source
           path: ${{ steps.scratch.outputs.work }}
       - name: Verify the source and build the Apple Silicon DMG
-        if: inputs.package
         shell: bash
         working-directory: ${{ steps.scratch.outputs.work }}
         run: |
@@ -92,7 +68,6 @@ jobs:
           unset MAC_SIGN_IDENTITY MAC_NOTARY_PROFILE RUSTC_WRAPPER CARGO_TARGET_DIR
           packaging/macos.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: inputs.package
         with:
           name: sill-macos-arm64
           path: ${{ steps.scratch.outputs.work }}/source/dist/*.dmg

@@ -1,26 +1,41 @@
-name: Alpha packages
+name: Nightly and tagged releases
 on:
   push:
     branches: [main]
-    tags: ['v*-alpha.*']
-    paths:
-      - 'packaging/**'
-      - '.github/workflows/packages.yml'
-      - '.github/workflows/macos.yml'
-      - 'scripts/bundle-macos.sh'
-      - 'Cargo.toml'
+    tags: ['v[0-9]*']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  source:
+    if: github.event.deleted != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check release tag
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected tag v$version to match Cargo.toml"
+            exit 1
+          fi
+      - run: packaging/source.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sill-source
+          path: dist/*-source.tar.gz
+          if-no-files-found: error
+
   apple-silicon:
     needs: source
-    if: github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/macos.yml
-    with:
-      package: true
 
   package:
     needs: source
@@ -28,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         os: >-
-          ${{ fromJSON(github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+          ${{ fromJSON(github.repository == 'KevinvOosterhout/Sill' && github.ref == 'refs/heads/main'
               && '["windows-2025","ubuntu-24.04"]'
               || '["macos-26","windows-2025","ubuntu-24.04"]') }}
     runs-on: ${{ matrix.os }}
@@ -45,12 +60,6 @@ jobs:
           echo "CARGO_HOME=$GITHUB_WORKSPACE/.cargo-home" >> "$GITHUB_ENV"
           echo "CARGO_NET_OFFLINE=true" >> "$GITHUB_ENV"
       - run: rustup default stable
-      - name: Check release tag
-        if: github.ref_type == 'tag'
-        shell: bash
-        run: |
-          version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
-          [[ "$GITHUB_REF_NAME" == "v$version" ]]
       - name: Install Linux build and smoke test dependencies
         if: runner.os == 'Linux'
         run: |
@@ -109,20 +118,6 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  source:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - run: packaging/source.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: sill-source
-          path: dist/*-source.tar.gz
-          if-no-files-found: error
-
   verify:
     needs: [source, package, apple-silicon]
     # The hosted matrix includes macOS when the self-hosted job is skipped.
@@ -148,10 +143,12 @@ jobs:
           path: dist/SHA256SUMS
           if-no-files-found: error
 
-  draft:
-    if: ${{ !cancelled() && needs.verify.result == 'success' && github.ref_type == 'tag' }}
+  publish:
+    if: ${{ !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' }}
     needs: verify
+    concurrency: publish-${{ github.ref }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -164,9 +161,47 @@ jobs:
           merge-multiple: true
           path: dist
       - run: cd dist && sha256sum -c SHA256SUMS
-      - name: Stage a pre-release for review
+      - name: Publish nightly from the current main commit
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
-            --title "Sill ${GITHUB_REF_NAME#v}" --notes-file packaging/alpha.md dist/*
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo "Skipping superseded nightly for $GITHUB_SHA"
+            exit 0
+          fi
+
+          # Finish uploading before replacing the previous nightly.
+          draft="nightly-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf 'Development build from main at %s. This nightly is replaced on each successful build.\n\n' "$GITHUB_SHA" > nightly.md
+          cat packaging/release.md >> nightly.md
+          gh release create "$draft" --draft --prerelease --target "$GITHUB_SHA" \
+            --title "Sill Nightly" --notes-file nightly.md dist/*
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release delete nightly --cleanup-tag --yes
+          fi
+          # An interrupted cleanup can leave a tag that would override --target.
+          old_tag=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/nightly" \
+            --jq '.[] | select(.ref == "refs/tags/nightly") | .object.sha')
+          if [[ -n "$old_tag" && "$old_tag" != "$GITHUB_SHA" ]]; then
+            echo "::error::The previous nightly tag still exists. Check its release and tag permissions before retrying."
+            exit 1
+          fi
+          gh release edit "$draft" --tag nightly --target "$GITHUB_SHA" --draft=false --prerelease --latest=false
+      - name: Publish tagged release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          if [[ "$commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Release tag moved during the build"
+            exit 1
+          fi
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-alpha.* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag "${flags[@]}" \
+            --title "Sill ${GITHUB_REF_NAME#v}" --notes-file packaging/release.md dist/*
