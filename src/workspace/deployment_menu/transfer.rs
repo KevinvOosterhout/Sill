@@ -228,7 +228,7 @@ fn command(name: String, program: &str, args: Vec<String>) -> RunConfig {
 }
 
 fn path_text(path: &Path) -> io::Result<std::borrow::Cow<'_, str>> {
-    let path = path
+    let path = dunce::simplified(path)
         .to_str()
         .ok_or_else(|| io::Error::other("Deployment requires UTF-8 paths."))?;
     #[cfg(windows)]

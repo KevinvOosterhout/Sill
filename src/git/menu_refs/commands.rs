@@ -429,7 +429,7 @@ impl Anchor {
                         commit_id(root, &revision, cancel)?
                     }
                 };
-                git.arg("--").arg(&directory).arg(object);
+                git.arg("--").arg(dunce::simplified(&directory)).arg(object);
                 execute(git, cancel)?;
                 Ok(format!("Created worktree at {}.", directory.display()))
             }
@@ -456,7 +456,7 @@ impl Anchor {
                         OsStr::new("worktree"),
                         OsStr::new("remove"),
                         OsStr::new("--"),
-                        directory.as_os_str(),
+                        dunce::simplified(&directory).as_os_str(),
                     ],
                     cancel,
                 )?;
@@ -532,7 +532,7 @@ fn clone_repository(
         "--",
         source,
     ])
-    .arg(directory);
+    .arg(dunce::simplified(directory));
     execute(git, cancel).map_err(|error| hide_credentials(error, source))?;
     Ok(format!("Cloned repository to {}.", directory.display()))
 }
@@ -764,7 +764,7 @@ fn worktrees(root: &Path, cancel: &Cancellation) -> Result<Vec<Worktree>> {
     let mut trees = Vec::new();
     for field in output.split(|&byte| byte == 0) {
         if let Some(path) = field.strip_prefix(b"worktree ") {
-            let path = PathBuf::from(decode_path(path));
+            let path = crate::project::from_tool_path(PathBuf::from(decode_path(path)));
             trees.push(Worktree {
                 path,
                 description: String::new(),
@@ -906,6 +906,7 @@ mod tests {
             repo.git(&["config", "user.email", "sill@example.invalid"]);
             repo.git(&["config", "commit.gpgsign", "false"]);
             repo.git(&["config", "tag.gpgsign", "false"]);
+            repo.git(&["config", "core.autocrlf", "false"]);
             repo.git(&["commit", "--allow-empty", "--message", "Initial"]);
             Ok(repo)
         }
@@ -997,7 +998,7 @@ mod tests {
         let destination = repo.sibling("clone");
         let clone = || {
             Job::clone_repo(
-                repo.root.to_string_lossy().into_owned(),
+                dunce::simplified(&repo.root).to_string_lossy().into_owned(),
                 destination.clone(),
                 true,
             )
@@ -1040,9 +1041,9 @@ mod tests {
     fn remote_edits_and_unshallow_keep_the_configured_remote_identity() -> io::Result<()> {
         let repo = TestRepo::new()?;
         repo.git(&["commit", "--allow-empty", "--message", "Second"]);
-        let url = format!("file://{}", repo.root.display());
+        let url = crate::lsp::file_uri(&repo.root).unwrap();
         let shallow = repo.sibling("shallow");
-        let shallow_str = shallow.to_string_lossy();
+        let shallow_str = dunce::simplified(&shallow).to_string_lossy();
         repo.git(&["clone", "--depth", "1", "--", &url, &shallow_str]);
         let cancel = Cancellation::default();
         assert!(is_shallow(&shallow, &cancel).unwrap());
@@ -1070,7 +1071,7 @@ mod tests {
             new_name: "test".into(),
         })
         .unwrap();
-        let new_url = format!("file://{}", shallow.display());
+        let new_url = crate::lsp::file_uri(&shallow).unwrap();
         repo.job(RepoCommand::RemoteSetUrl {
             name: "test".into(),
             expected: url.clone(),

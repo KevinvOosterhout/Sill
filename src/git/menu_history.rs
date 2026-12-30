@@ -485,6 +485,7 @@ mod tests {
             ("user.email", "sill@example.test"),
             ("commit.gpgSign", "false"),
             ("core.hooksPath", ".git/no-hooks"),
+            ("core.autocrlf", "false"),
         ] {
             git(repository.path(), &["config", key, value]);
         }
@@ -543,7 +544,11 @@ mod tests {
         let directory = repository()?;
         let root = directory.path().canonicalize()?;
         let old = "old.txt";
-        let new = "moved:file [*].txt";
+        let new = if cfg!(windows) {
+            "moved file [1].txt"
+        } else {
+            "moved:file [*].txt"
+        };
         fs::write(root.join(old), "alpha\nbeta\ngamma\ndelta\n")?;
         git(&root, &["add", "--all"]);
         git(&root, &["commit", "-m", "Initial"]);

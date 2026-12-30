@@ -13,6 +13,11 @@ git archive HEAD | tar -xf - -C "$stage/$name"
 git rev-parse HEAD > "$stage/$name/REVISION"
 (
     cd "$stage/$name"
+    # A Windows checkout may not have permission to recreate symlinks.
+    if [[ -L assets/sill-icon.png ]]; then
+        unlink assets/sill-icon.png
+        cp assets/Sill.icon/Assets/sill-icon.png assets/sill-icon.png
+    fi
     mkdir -p .cargo
     cargo vendor --locked --versioned-dirs vendor-crates > .cargo/config.toml
     CARGO_HOME="$stage/empty-cache" cargo metadata --frozen --format-version 1 > /dev/null

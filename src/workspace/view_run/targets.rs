@@ -559,7 +559,8 @@ mod tests {
 
     #[test]
     fn ssh_sends_secrets_and_quoted_project_arguments_only_on_standard_input() {
-        let root = Path::new("/project");
+        let project = tempfile::tempdir().unwrap();
+        let root = project.path();
         let target = Target {
             name: "Remote".into(),
             kind: Kind::Ssh,
@@ -570,7 +571,7 @@ mod tests {
         let base = RunConfig {
             name: "Run".into(),
             kind: RunKind::Run,
-            program: "/project/bin/app".into(),
+            program: root.join("bin/app").to_string_lossy().into_owned(),
             cwd: "nested".into(),
             args: vec!["argument';xx".into()],
             env: [("TOKEN".into(), "secret".into())].into(),

@@ -807,6 +807,10 @@ mod tests {
         screen_size: egui::Vec2,
     }
 
+    // A Git refresh can spawn several processes on hosted Windows desktops.
+    const WORKER_TIMEOUT: std::time::Duration =
+        std::time::Duration::from_secs(if cfg!(windows) { 45 } else { 8 });
+
     impl MenuHarness {
         fn new() -> Self {
             let ctx = egui::Context::default();
@@ -947,7 +951,7 @@ mod tests {
         }
 
         fn wait_for(&mut self, workspace: &mut Workspace, label: &str) {
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
             loop {
                 let frame = self.render(workspace, vec![]);
                 if Self::position(&frame, label).is_some() {
@@ -1710,7 +1714,13 @@ mod tests {
             Modifiers::ALT,
         );
         ui.wait_for(&mut workspace, "1/2  a.txt");
-        ui.click(&mut workspace, "Include src/b.txt");
+        ui.click(
+            &mut workspace,
+            &format!(
+                "Include {}",
+                std::path::Path::new("src").join("b.txt").display()
+            ),
+        );
         ui.click(&mut workspace, "Apply Replacements");
         let start = std::time::Instant::now();
         while workspace.editor.documents().is_empty() {
@@ -1897,7 +1907,7 @@ mod tests {
                 }),
             ],
         );
-        ui.click(&mut editor_window, "Hack (bundled)");
+        ui.activate(&mut editor_window, "Hack (bundled)");
         ui.wait_for(&mut editor_window, "Apply");
         assert_eq!(
             editor_window.editor.font_id().family,
@@ -2043,7 +2053,7 @@ mod tests {
         assert!(!target.exists());
         assert_eq!(fs::read_to_string(&path)?, original);
         ui.click(&mut workspace, "Apply File Changes");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while workspace.refactor_menu_open() {
             ui.render(&mut workspace, vec![]);
             assert!(
@@ -2133,7 +2143,7 @@ mod tests {
         let target = root.join("openapi.http");
         assert!(!target.exists());
         ui.click(&mut workspace, "Create HTTP File");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while workspace.editor.active_path() != Some(target.as_path()) {
             ui.render(&mut workspace, vec![]);
             assert!(
@@ -2163,7 +2173,7 @@ mod tests {
         assert!(!script.exists());
         ui.click(&mut workspace, "Create Files");
 
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while workspace.editor.active_path() != Some(script.as_path()) {
             ui.render(&mut workspace, vec![]);
             assert!(
@@ -2214,7 +2224,7 @@ mod tests {
         ui.activate(&mut workspace, "Manage Run Targets…");
         ui.wait_for(&mut workspace, "Save Targets");
         ui.click(&mut workspace, "Save Targets");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while workspace.view_run_open() {
             ui.render(&mut workspace, vec![]);
             assert!(
@@ -2318,8 +2328,8 @@ mod tests {
                 .tooltip("Git Log", "Show Git Log", super::super::GIT_SHORTCUT);
         ui.click(&mut workspace, &action);
         ui.wait_for(&mut workspace, "Blame");
-        ui.click(&mut workspace, "Blame");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        ui.activate(&mut workspace, "Blame");
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         loop {
             let frame = ui.render(&mut workspace, vec![]);
             if frame
@@ -2482,7 +2492,7 @@ mod tests {
             let frame = ui.render(&mut workspace, vec![]);
             edge = divider(&ui, &frame, width.max(190.0));
         }
-        ui.click(&mut workspace, "Unstage changes/entry-00.txt");
+        ui.activate(&mut workspace, "Unstage changes/entry-00.txt");
         ui.wait_for(&mut workspace, "Stage changes/entry-00.txt");
         Ok(())
     }
@@ -2549,7 +2559,7 @@ mod tests {
         ui.wait_for(&mut workspace, "Remote");
         ui.click(&mut workspace, "Remote");
         ui.click(&mut workspace, "Add Remote…");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         let input = loop {
             let frame = ui.render(&mut workspace, vec![]);
             let nodes = frame.platform_output.accesskit_update.unwrap().nodes;
@@ -2656,7 +2666,7 @@ mod tests {
         );
         ui.wait_for(&mut workspace, "Show File History");
         ui.click(&mut workspace, "Show Diff");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         loop {
             let frame = ui.render(&mut workspace, vec![]);
             let nodes = frame.platform_output.accesskit_update.unwrap().nodes;
@@ -2902,7 +2912,7 @@ mod tests {
         assert_eq!(workspace.editor.selection_lines(), Some((2, 3)));
         let (_, action) = commands()["Copy Link to Bitbucket Repository"];
         workspace.run_action(action, &ui.ctx);
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         loop {
             let output = ui.render(&mut workspace, vec![]);
             if let Some(link) =
@@ -3057,7 +3067,7 @@ mod tests {
             ui.click(&mut workspace, "Pull");
             ui.wait_for(&mut workspace, choice);
             ui.click(&mut workspace, choice);
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+            let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
             // Rebase temporarily detaches HEAD at upstream before replaying local.txt.
             // Wait for the branch update before inspecting the resulting working tree.
             while git(&local, &["rev-parse", "refs/heads/main"])? == before {
@@ -3158,9 +3168,9 @@ mod tests {
         ui.wait_for(&mut workspace, "Close Diff");
         ui.click(&mut workspace, "Close Diff");
         assert!(!workspace.git.has_change_review());
-        ui.click(&mut workspace, "Stage notes.txt");
+        ui.activate(&mut workspace, "Stage notes.txt");
         ui.wait_for(&mut workspace, "Unstage notes.txt");
-        ui.click(&mut workspace, "Unstage notes.txt");
+        ui.activate(&mut workspace, "Unstage notes.txt");
         ui.wait_for(&mut workspace, "Stage notes.txt");
         fs::write(project.path().join("second.txt"), "Second change\n")?;
         workspace.git.refresh();
@@ -3211,7 +3221,7 @@ mod tests {
         };
         assert!(!remote_head()?.status.success());
         ui.click(&mut workspace, "Push");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         loop {
             let commit = remote_head()?;
             if commit
@@ -3240,7 +3250,7 @@ mod tests {
         ui.click(&mut workspace, "Roll Back Block…");
         ui.wait_for(&mut workspace, "Roll Back Block");
         ui.click(&mut workspace, "Roll Back Block");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while fs::read_to_string(project.path().join("notes.txt"))? != "Review this change\n" {
             assert!(
                 std::time::Instant::now() < deadline,
@@ -3258,7 +3268,7 @@ mod tests {
         ui.click(&mut workspace, "Roll Back File…");
         ui.wait_for(&mut workspace, "Roll Back and Save Backup");
         ui.click(&mut workspace, "Roll Back and Save Backup");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
         while fs::read_to_string(project.path().join("second.txt"))? != "Second change\n" {
             let frame = ui.render(&mut workspace, vec![]);
             if std::time::Instant::now() >= deadline {

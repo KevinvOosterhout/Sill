@@ -19,6 +19,20 @@ const SETTINGS_DIR: &str = ".sill";
 const CONFIG_FILE: &str = "configurations.json";
 const MAX_CONFIG_BYTES: u64 = 4 * 1024 * 1024;
 
+/// Match the path representation returned by canonicalize when a tool
+/// returns a normal Windows drive path. The file may not exist yet.
+pub(crate) fn from_tool_path(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    if path.is_absolute()
+        && let Some(std::path::Component::Prefix(prefix)) = path.components().next()
+        && matches!(prefix.kind(), std::path::Prefix::Disk(_))
+        && let Some(text) = path.to_str()
+    {
+        return PathBuf::from(format!(r"\\?\{}", text.replace('/', "\\")));
+    }
+    path
+}
+
 pub struct Entry {
     pub path: PathBuf,
     pub name: String,

@@ -131,7 +131,7 @@ pub fn file_path(uri: &str) -> Option<PathBuf> {
     if url.query().is_some() || url.fragment().is_some() {
         return None;
     }
-    url.to_file_path().ok()
+    url.to_file_path().ok().map(crate::project::from_tool_path)
 }
 
 pub struct Connection {

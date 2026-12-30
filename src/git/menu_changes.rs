@@ -1129,6 +1129,7 @@ mod tests {
         run(root, &["config", "user.name", "Sill Test"]);
         run(root, &["config", "user.email", "test@example.com"]);
         run(root, &["config", "commit.gpgsign", "false"]);
+        run(root, &["config", "core.autocrlf", "false"]);
         fs::write(root.join("source.txt"), "before\n").unwrap();
         fs::write(root.join("separate.txt"), "untouched\n").unwrap();
         run(root, &["add", "--", "source.txt", "separate.txt"]);

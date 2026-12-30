@@ -2223,15 +2223,19 @@ mod tests {
         let threads = adapter.request("threads");
         let stack = adapter.request("stackTrace");
         assert_eq!(stack["arguments"]["threadId"], 3);
-        adapter.reply(&stack, json!({"stackFrames": [
-            {"id": 7, "name": "main", "source": {"path": "/project/main.js"}, "line": 5, "column": 1},
-            {"id": 8, "name": "parent", "line": 0, "column": 0},
-        ]}));
+        let file = std::env::current_dir().unwrap().join("main.js");
+        adapter.reply(
+            &stack,
+            json!({"stackFrames": [
+                {"id": 7, "name": "main", "source": {"path": file}, "line": 5, "column": 1},
+                {"id": 8, "name": "parent", "line": 0, "column": 0},
+            ]}),
+        );
         adapter.reply(&threads, json!({"threads": [{"id": 3, "name": "main"}]}));
         assert!(matches!(adapter.poll().as_slice(), [Effect::Reveal]));
         assert_eq!(
             adapter.session.frames[0].location(),
-            Some((Path::new("/project/main.js"), 5, 1))
+            Some((file.as_path(), 5, 1))
         );
         assert_eq!(adapter.session.selected_frame, Some(7));
         let scopes = adapter.request("scopes");

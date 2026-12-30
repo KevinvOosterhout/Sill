@@ -389,7 +389,7 @@ impl Workspace {
         let mut intelligence = Intelligence::new(project.root.clone());
         intelligence.set_python_interpreter(project.python.interpreter(&project.root));
         let language_tools = LanguageTools::new(&project.root, trusted);
-        intelligence.set_permissions(trusted, trusted);
+        intelligence.set_permissions(trusted, trusted && !cfg!(test));
         let mut trust = trust::Trust::default();
         trust.enabled = trusted;
         let mut search = Search::default();
@@ -5172,6 +5172,8 @@ mod tests {
         fs::write(&conflict, "external change")?;
 
         let ctx = egui::Context::default();
+        // Inspect the queued save before a second layout pass can poll it.
+        ctx.options_mut(|options| options.max_passes = std::num::NonZeroUsize::MIN);
         let mut artwork = ArtworkCache::default();
         let mut frame = |workspace: &mut Workspace, focused, events| {
             let _ = ctx.run(

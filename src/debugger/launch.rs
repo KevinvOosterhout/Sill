@@ -419,10 +419,11 @@ mod tests {
             };
             assert_eq!(launch.arguments["env"].get(key), Some(&Value::Null));
         }
-        assert_eq!(launch.arguments["cwd"], "/project/service");
+        let service = root.join("service");
+        assert_eq!(launch.arguments["cwd"], json!(service));
         assert_eq!(
             launch.arguments["python"],
-            "/project/service/.venv/bin/python"
+            json!(service.join(".venv/bin/python"))
         );
     }
 

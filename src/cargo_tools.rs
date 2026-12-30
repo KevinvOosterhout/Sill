@@ -262,14 +262,14 @@ impl Metadata {
                     dependencies: package.dependencies,
                     features: package.features,
                     name: package.name,
-                    manifest_path: package.manifest_path,
+                    manifest_path: crate::project::from_tool_path(package.manifest_path),
                     targets,
                 }
             })
             .collect();
         members.sort_by(|left, right| left.name.cmp(&right.name));
         CargoWorkspace {
-            root: self.workspace_root,
+            root: crate::project::from_tool_path(self.workspace_root),
             members,
         }
     }
@@ -325,7 +325,7 @@ impl From<MetadataTarget> for CargoTarget {
         Self {
             name: target.name,
             kind,
-            source_path: target.src_path,
+            source_path: crate::project::from_tool_path(target.src_path),
             required_features: target.required_features,
             runnable_example: target.crate_types.iter().any(|kind| kind == "bin"),
             test: target.test,
