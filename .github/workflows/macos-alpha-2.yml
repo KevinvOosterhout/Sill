@@ -1,0 +1,76 @@
+name: macOS alpha.2 build
+on:
+  push:
+    branches: [build/macos-alpha-2]
+    paths: [.github/workflows/macos-alpha-2.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  macos:
+    if: github.repository == 'KevinvOosterhout/Sill'
+    runs-on: [self-hosted, macOS, ARM64]
+    timeout-minutes: 60
+    steps:
+      - name: Prepare isolated build directory
+        id: scratch
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(uname -sm)" == "Darwin arm64" ]]
+          sw_vers
+          work=$(mktemp -d "$RUNNER_TEMP/sill.XXXXXXXX")
+          echo "work=$work" >> "$GITHUB_OUTPUT"
+          mkdir "$work/home" "$work/source"
+          printf '%s\n' "$HOME/.cargo/bin" /opt/homebrew/bin /usr/local/bin >> "$GITHUB_PATH"
+          echo "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" >> "$GITHUB_ENV"
+          echo "CARGO_HOME=$work/cargo" >> "$GITHUB_ENV"
+          echo "SILL_CONFIG_DIR=$work/settings" >> "$GITHUB_ENV"
+      - name: Download the original alpha.2 source artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52753308577
+          name: sill-source
+          path: ${{ steps.scratch.outputs.work }}
+      - name: Verify the source and build the Apple Silicon DMG
+        shell: bash
+        working-directory: ${{ steps.scratch.outputs.work }}
+        run: |
+          set -euo pipefail
+          echo 'c493e5ea49e342a3b35e3924b441ee3161b31f4496d725d3f68a0bc3233f64a7  Sill-0.1.0-alpha.2-source.tar.gz' | shasum -a 256 -c -
+          tar xzf Sill-0.1.0-alpha.2-source.tar.gz --strip-components=1 -C source
+          cd source
+          [[ "$(cat REVISION)" == dd7f2425a885856c281a7878b86754c220df3a75 ]]
+          export HOME="$PWD/../home" CARGO_NET_OFFLINE=true
+          unset MAC_SIGN_IDENTITY MAC_NOTARY_PROFILE RUSTC_WRAPPER CARGO_TARGET_DIR
+          cargo --version
+          rustc --version
+          packaging/macos.sh
+          cd dist
+          shasum -a 256 Sill-0.1.0-alpha.2-macos-arm64-ad-hoc.dmg > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: sill-macos-arm64-alpha.2
+          path: ${{ steps.scratch.outputs.work }}/source/dist/*
+          if-no-files-found: error
+      - name: Check formatting, tests and Clippy
+        shell: bash
+        working-directory: ${{ steps.scratch.outputs.work }}/source
+        run: |
+          set -euo pipefail
+          export HOME="$PWD/../home" CARGO_NET_OFFLINE=true RUST_TEST_THREADS=4
+          unset RUSTC_WRAPPER CARGO_TARGET_DIR
+          cargo fmt --all -- --check
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Remove temporary build files
+        if: always() && steps.scratch.outputs.work != ''
+        shell: bash
+        env:
+          WORK: ${{ steps.scratch.outputs.work }}
+        run: |
+          [[ "$WORK" == "$RUNNER_TEMP"/sill.???????? ]] && rm -rf -- "$WORK"
