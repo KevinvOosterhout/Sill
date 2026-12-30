@@ -51,6 +51,7 @@ jobs:
           fi
           xcrun --find clang
           xcrun --show-sdk-path
+          xcrun --sdk macosx --show-sdk-version
           python3 --version
           "$CARGO_HOME/bin/cargo" --version
       - name: Download the original alpha.2 source artifact
