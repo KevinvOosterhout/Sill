@@ -5195,6 +5195,13 @@ mod tests {
             false,
             vec![egui::Event::WindowFocused(false)],
         );
+        // Loading project trust can defer the request beyond the blur frame.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while workspace.autosave_requested {
+            assert!(Instant::now() < deadline, "autosave stayed queued");
+            frame(&mut workspace, false, vec![]);
+            std::thread::sleep(Duration::from_millis(5));
+        }
         assert!(workspace.editor.autosaving());
         workspace
             .editor
@@ -5953,6 +5960,26 @@ mod tests {
         let configure = bounds(menu, "Configure Tasks…");
         click(configure.center());
         assert!(workspace.configuration.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn missing_session_does_not_reset_a_new_projects_sidebar() -> io::Result<()> {
+        let project = tempfile::tempdir()?;
+        let mut workspace = Workspace::new(Project::open(project.path())?);
+        workspace.navigation_tools = navigation_tools::ProjectNavigation::with_storage(
+            &workspace.project.root,
+            Some(project.path().join("missing.json")),
+        );
+        workspace.side_widths[0] = Some(190.);
+        let ctx = egui::Context::default();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while workspace.navigation_tools.restoring() {
+            workspace.poll_navigation_state(&ctx);
+            assert!(Instant::now() < deadline);
+            std::thread::yield_now();
+        }
+        assert_eq!(workspace.side_widths[0], Some(190.));
         Ok(())
     }
 

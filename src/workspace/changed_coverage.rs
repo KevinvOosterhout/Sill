@@ -45,6 +45,11 @@ pub(super) struct Changed {
 }
 
 impl Changed {
+    #[cfg(test)]
+    pub(super) fn settled(&self, revision: u64) -> bool {
+        self.pending.is_none() && self.checked == Some(revision)
+    }
+
     fn invalidate(&mut self) {
         self.generation = Arc::default();
         self.pending = None;

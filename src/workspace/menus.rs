@@ -1697,6 +1697,7 @@ mod tests {
         ui.wait_for(&mut workspace, "Review 3 matches…");
         ui.click(&mut workspace, "Replace with");
         ui.render(&mut workspace, vec![Event::Text("dog".into())]);
+        ui.wait_for(&mut workspace, "Review 3 matches…");
         ui.click(&mut workspace, "Review 3 matches…");
         ui.wait_for(&mut workspace, "Change 1");
         ui.click(&mut workspace, "Side by side");
@@ -2733,7 +2734,7 @@ mod tests {
         ui.wait_for(&mut workspace, "Merge with Disk…");
         ui.click(&mut workspace, "Merge with Disk…");
         ui.wait_for(&mut workspace, "Apply to Editor");
-        ui.click(&mut workspace, "Apply to Editor");
+        ui.activate(&mut workspace, "Apply to Editor");
         assert_eq!(workspace.editor.code_source(&file)?, "editor\ntwo\ndisk\n");
         assert!(workspace.editor.has_dirty());
         fs::write(&file, "changed again")?;
@@ -2840,10 +2841,24 @@ mod tests {
             super::super::COMMIT_SHORTCUT,
         );
         ui.click(&mut workspace, &commit);
+        ui.ctx.style_mut(|style| style.animation_time = 0.);
         ui.click(&mut workspace, "Changed line coverage");
         ui.wait_for(&mut workspace, "sample.txt · 1/2 (50%)");
-        // The coverage row can still be moving as the section expands.
-        ui.activate(&mut workspace, "sample.txt · 1/2 (50%)");
+        // The loading spinner changes the position and widget ID of the link.
+        let deadline = std::time::Instant::now() + WORKER_TIMEOUT;
+        while !workspace
+            .tests
+            .changed
+            .settled(workspace.git.status_revision)
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Coverage did not settle"
+            );
+            ui.render(&mut workspace, vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        ui.click(&mut workspace, "sample.txt · 1/2 (50%)");
         ui.wait_for_open(&mut workspace);
         ui.render(&mut workspace, vec![]);
         assert_eq!(workspace.editor.active_path(), Some(file.as_path()));
@@ -3023,6 +3038,7 @@ mod tests {
             Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
         };
         git(&remote, &["init", "-b", "main"])?;
+        git(&remote, &["config", "core.autocrlf", "false"])?;
         git(&remote, &["commit", "--allow-empty", "-m", "Base"])?;
         for name in ["merge", "rebase"] {
             let local = project.path().join(name);
@@ -3032,6 +3048,7 @@ mod tests {
                 ("user.email", "sill@example.invalid"),
                 ("commit.gpgSign", "false"),
                 ("core.hooksPath", ".git/no-hooks"),
+                ("core.autocrlf", "false"),
                 ("pull.ff", "only"),
             ] {
                 git(&local, &["config", key, value])?;
@@ -3109,6 +3126,7 @@ mod tests {
             &["config", "user.email", "sill@example.invalid"],
             &["config", "commit.gpgSign", "false"],
             &["config", "core.hooksPath", ".git/no-hooks"],
+            &["config", "core.autocrlf", "false"],
             &[
                 "-c",
                 "user.name=Sill Test",

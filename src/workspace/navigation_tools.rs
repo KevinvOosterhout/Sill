@@ -507,6 +507,9 @@ impl Workspace {
                 Ok(result) => {
                     self.navigation_tools.load = None;
                     match result {
+                        // A new project has nothing to restore. Applying defaults here
+                        // would undo actions taken while the disk read was in flight.
+                        Ok(LoadedState { bytes: None, .. }) => {}
                         Ok(LoadedState {
                             mut state,
                             editor,
