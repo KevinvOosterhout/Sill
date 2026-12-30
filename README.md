@@ -1,8 +1,15 @@
 # Sill
 
-Sill is a Rust desktop editor for Python, JavaScript, TypeScript, Vue/Nuxt, and Rust. Each project opens in its own window with independent editor tabs, task configurations, and output. The editor and project state run locally.
+[![Desktop checks](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/KevinvOosterhout/Sill/actions/workflows/ci.yml)
+[![Alpha packages](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml/badge.svg?branch=main)](https://github.com/KevinvOosterhout/Sill/actions/workflows/packages.yml)
 
-**Alpha in development.** Build from source to try Sill today. Installers for Apple Silicon Macs (DMG), Windows x64 (MSI), and Debian-compatible Linux x64 (DEB) are in progress. Check [Releases](https://github.com/KevinvOosterhout/Sill/releases) for verified OS versions, signing status, checksums, and matching source. No minimum OS versions have been verified.
+Sill is an open-source desktop editor for developers who want an alternative to JetBrains IDEs without giving up familiar workflows. Double-tap Shift to search your project, run tests from a saved configuration, and review changes in the Commit pane.
+
+Built in Rust, Sill supports Python, JavaScript, TypeScript, Vue/Nuxt, and Rust. Each project opens in its own window with separate tabs, task configurations, and output. The editor runs locally and stores project state on your machine.
+
+**Try the alpha.** [Download an installer](https://github.com/KevinvOosterhout/Sill/releases) for Apple Silicon Macs (DMG), Windows x64 (MSI), or Debian-compatible Linux x64 (DEB). Each release lists the checks performed, signing status, checksums, and matching source. No minimum OS versions have been verified.
+
+**Contributing.** We built Sill with the help of AI. We welcome [issues](https://github.com/KevinvOosterhout/Sill/issues/new/choose) and [pull requests](CONTRIBUTING.md#submit-a-change), including AI-assisted contributions. Please review and test your changes before submitting them.
 
 [Build from source](#build-from-source) · [Open a project](#open-sill) · [Find commands](#find-commands) · [Review replacements](#review-replacements) · [Recover edits](#saving-and-recovery) · [Contribute](CONTRIBUTING.md) · [License](LICENSE)
 

@@ -4,9 +4,15 @@ Start with the [build instructions](README.md#build-from-source). Keep the locke
 
 ## Report a problem
 
-[Open an issue](https://github.com/KevinvOosterhout/Sill/issues/new) with your OS and architecture, Sill version or commit, launch method, and the smallest steps that reproduce it. Include expected and actual behavior. Remove private paths, tokens, and project data. For sensitive reports use the [private reporting guidance](SECURITY.md).
+[Open a bug report](https://github.com/KevinvOosterhout/Sill/issues/new?template=bug_report.yml) with your OS and architecture, Sill version or commit, launch method, and the smallest steps that reproduce it. Include expected and actual behavior. Remove private paths, tokens, and project data. For sensitive reports use the [private reporting guidance](SECURITY.md).
+
+## Suggest a feature
+
+[Open a feature request](https://github.com/KevinvOosterhout/Sill/issues/new?template=feature_request.yml) describing what you want to do and how you would like Sill to help.
 
 ## Submit a change
+
+We welcome AI-assisted pull requests. As with any contribution, please review and test your changes before submitting them.
 
 1. Fork the repository and create a branch. Keep each change focused on one workflow.
 2. Add a regression test. For a menu action, test discovery, keyboard access, error recovery, and focus returning to the editor.

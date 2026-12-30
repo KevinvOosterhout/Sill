@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new feature or an improvement to an existing workflow.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe where you get stuck or what takes more steps than it should. Use examples without private project data.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like Sill to work?
+      description: Describe how you would start the action and what you would expect to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle this today?
+      description: Share any workarounds or alternatives you have tried.
