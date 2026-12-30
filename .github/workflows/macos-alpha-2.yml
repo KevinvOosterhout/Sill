@@ -24,10 +24,24 @@ jobs:
           work=$(mktemp -d "$RUNNER_TEMP/sill.XXXXXXXX")
           echo "work=$work" >> "$GITHUB_OUTPUT"
           mkdir "$work/home" "$work/source"
-          printf '%s\n' "$HOME/.cargo/bin" /opt/homebrew/bin /usr/local/bin >> "$GITHUB_PATH"
-          echo "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" >> "$GITHUB_ENV"
+          printf '%s\n' /usr/local/bin /opt/homebrew/bin "$work/cargo/bin" >> "$GITHUB_PATH"
+          echo "RUSTUP_HOME=$work/rustup" >> "$GITHUB_ENV"
           echo "CARGO_HOME=$work/cargo" >> "$GITHUB_ENV"
           echo "SILL_CONFIG_DIR=$work/settings" >> "$GITHUB_ENV"
+      - name: Install a job-local Rust toolchain
+        shell: bash
+        working-directory: ${{ steps.scratch.outputs.work }}
+        run: |
+          set -euo pipefail
+          export HOME="$PWD/home"
+          xcrun --find clang
+          xcrun --show-sdk-path
+          python3 --version
+          curl --proto '=https' -fsSL --retry 3 -o rustup-init \
+            https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
+          echo '217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8  rustup-init' | shasum -a 256 -c -
+          chmod +x rustup-init
+          ./rustup-init -y --no-modify-path --profile minimal --default-toolchain 1.100.1 --component rustfmt,clippy
       - name: Download the original alpha.2 source artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
