@@ -14,10 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  checks:
-    if: github.ref_type == 'tag'
-    uses: ./.github/workflows/ci.yml
-
   package:
     needs: source
     strategy:
@@ -44,6 +40,16 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
           [[ "$GITHUB_REF_NAME" == "v$version" ]]
+      - name: Install Linux build and smoke test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev dpkg-dev xvfb xauth xdotool
+      # Use the same native runner for testing and packaging the downloaded sources.
+      - name: Check formatting, tests and Clippy
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: bash scripts/check-desktop.sh
       - name: Build and verify disk image
         if: runner.os == 'macOS'
         env:
@@ -74,8 +80,6 @@ jobs:
       - name: Build, install, launch and remove Debian package
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libwayland-dev libgl1-mesa-dev dpkg-dev xvfb xauth xdotool
           packaging/linux.sh
           sudo apt-get install -y ./dist/*.deb
           mkdir -p "$RUNNER_TEMP/sample"
@@ -131,7 +135,7 @@ jobs:
 
   draft:
     if: github.ref_type == 'tag'
-    needs: [checks, verify]
+    needs: verify
     runs-on: ubuntu-24.04
     permissions:
       contents: write

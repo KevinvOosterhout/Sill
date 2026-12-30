@@ -10,7 +10,7 @@ version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
 mkdir "$stage/image"
 app="$stage/image/Sill.app"
 SILL_BUNDLE_PATH="$app" scripts/bundle-macos.sh
-lipo -verify_arch arm64 "$app/Contents/MacOS/sill"
+lipo "$app/Contents/MacOS/sill" -verify_arch arm64
 cp LICENSE "$app/Contents/Resources/"
 python3 packaging/notices.py "$app/Contents/Resources/NOTICES.txt"
 ln -s /Applications "$stage/image/Applications"
